@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Light-Pipe Polymer Selection - Spectral Performance (TSL25853PM)</title>
+<style>
+  :root{
+    --bg:#0f1420; --panel:#161d2e; --panel2:#1c2540; --ink:#e8ecf4; --muted:#9aa6bf;
+    --line:#2a3550; --accent:#4a90d9;
+    --pmma:#e0632b; --pmmauvt:#14b8a6; --pc:#c23b8f; --coc:#22a35a; --cop:#3b7de0; --led:#f5c518;
+    --pass:#22a35a; --fail:#e0483a;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    line-height:1.5;padding:24px;}
+  .wrap{max-width:1060px;margin:0 auto}
+  header h1{font-size:20px;margin:0 0 4px}
+  header .sub{color:var(--muted);font-size:13px;margin:0 0 18px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px;margin-bottom:18px}
+  .chartwrap{position:relative;width:100%}
+  canvas{width:100%;height:auto;display:block}
+  .controls{display:flex;flex-wrap:wrap;gap:22px;align-items:flex-end;margin-top:14px}
+  .ctl{display:flex;flex-direction:column;gap:6px;min-width:230px;flex:1}
+  .ctl label{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+  .ctl .val{font-size:15px;font-weight:600;color:var(--ink)}
+  .ctl .val .tbc{color:var(--led);font-weight:600;font-size:12px;margin-left:6px}
+  input[type=range]{width:100%;accent-color:var(--led)}
+  .toggles{display:flex;flex-wrap:wrap;gap:16px;margin-top:16px}
+  .toggles label{display:flex;align-items:center;gap:7px;font-size:13px;cursor:pointer}
+  .sw{width:26px;height:4px;border-radius:2px;display:inline-block}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line)}
+  th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.03em}
+  td.num{font-variant-numeric:tabular-nums;text-align:right}
+  .tag{display:inline-block;padding:2px 9px;border-radius:20px;font-size:12px;font-weight:600}
+  .tag.pass{background:rgba(34,163,90,.16);color:#5fd68f}
+  .tag.fail{background:rgba(224,72,58,.16);color:#ff8b7e}
+  .tag.na{background:rgba(154,166,191,.14);color:var(--muted)}
+  .verdict{font-size:14px;color:var(--muted);margin-top:12px}
+  .verdict b{color:var(--ink)}
+  .foot{font-size:12px;color:var(--muted);margin-top:6px}
+  .foot a{color:var(--accent)}
+  h2{font-size:14px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:0 0 12px}
+  .legrow{display:flex;flex-wrap:wrap;gap:18px;font-size:12px;color:var(--muted);margin-top:10px}
+  .legrow span{display:flex;align-items:center;gap:6px}
+  .chip{width:12px;height:12px;border-radius:3px;display:inline-block}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Light-Pipe Polymer Selection &nbsp;&middot;&nbsp; Spectral Performance</h1>
+    <p class="sub">Sensor: ams-OSRAM TSL25853PM &nbsp;|&nbsp; UVA channel 315&ndash;400 nm, photopic + IR channels. Targets: UV &gt;80%, visible &gt;90%. IR not a selection criterion.</p>
+  </header>
+
+  <div class="card">
+    <div class="chartwrap"><canvas id="chart"></canvas></div>
+
+    <div class="legrow">
+      <span><i class="chip" style="background:var(--pmma)"></i>PMMA (standard optical)</span>
+      <span><i class="chip" style="background:var(--pmmauvt)"></i>PMMA UVT (high-heat, UV-transmitting)</span>
+      <span><i class="chip" style="background:var(--pc)"></i>Polycarbonate (PC)</span>
+      <span><i class="chip" style="background:var(--coc)"></i>COC (e.g. Topas)</span>
+      <span><i class="chip" style="background:var(--cop)"></i>COP (e.g. Zeonex/Zeonor)</span>
+      <span><i class="chip" style="background:var(--led)"></i>LED emission [TBC]</span>
+      <span><i class="chip" style="background:rgba(120,90,200,.5)"></i>Sensor UVA band</span>
+    </div>
+
+    <div class="controls">
+      <div class="ctl">
+        <label for="led">LED peak wavelength</label>
+        <span class="val" id="ledVal">365 nm<span class="tbc">[TBC]</span></span>
+        <input type="range" id="led" min="300" max="700" step="1" value="365">
+      </div>
+      <div class="ctl">
+        <label for="fwhm">LED bandwidth (FWHM)</label>
+        <span class="val" id="fwhmVal">12 nm</span>
+        <input type="range" id="fwhm" min="5" max="40" step="1" value="12">
+      </div>
+    </div>
+
+    <div class="toggles" id="toggles">
+      <label><input type="checkbox" data-k="pmma" checked><i class="sw" style="background:var(--pmma)"></i>PMMA</label>
+      <label><input type="checkbox" data-k="pmma_uvt" checked><i class="sw" style="background:var(--pmmauvt)"></i>PMMA UVT</label>
+      <label><input type="checkbox" data-k="pc" checked><i class="sw" style="background:var(--pc)"></i>PC</label>
+      <label><input type="checkbox" data-k="coc" checked><i class="sw" style="background:var(--coc)"></i>COC</label>
+      <label><input type="checkbox" data-k="cop" checked><i class="sw" style="background:var(--cop)"></i>COP</label>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Transmission at LED peak (<span id="atLambda">365</span> nm)</h2>
+    <table>
+      <thead><tr><th>Material</th><th class="num">Transmission</th><th>Applicable target</th><th>Result</th></tr></thead>
+      <tbody id="readout"></tbody>
+    </table>
+    <div class="verdict" id="verdict"></div>
+  </div>
+
+  <div class="card">
+    <h2>Notes</h2>
+    <p class="foot">Curves are indicative typical values for a 2 to 3 mm optical path, not resin datasheets. Standard PMMA and PC both carry an absorption edge inside the sensor's UVA band, which is the disqualifier. COC, COP, and UV-transmitting high-heat PMMA run flat across 315 to 400 nm and clear both targets. Confirm the 315 nm end against the specific grade's UV-visible transmission curve at your wall thickness before release [verify against supplier curve].</p>
+    <p class="foot"><b>PMMA UVT caveat:</b> UV-transmitting acrylic reaches this performance because the UV inhibitors are removed, so it yellows over time under sustained UV exposure. For a wearable carrying a UVA source this is an aging and drift risk, run life-test and confirm the grade is available as an injection-molding resin, not cast sheet only, before selecting it over COC/COP.</p>
+    <p class="foot">Sources:
+      <a href="https://ams-osram.com/products/sensors/ambient-light-color-spectral-proximity-sensors/ams-tsl2585-light-sensor-with-uva-detection" target="_blank">TSL2585/TSL25853 UVA sensor</a> &nbsp;|&nbsp;
+      <a href="https://www.mouser.com/datasheet/3/5912/1/TSL2585_DS001043_5_00.pdf" target="_blank">TSL2585 datasheet</a> &nbsp;|&nbsp;
+      <a href="https://eureka.patsnap.com/materials/cop-light-guide-material" target="_blank">COP light-guide properties</a> &nbsp;|&nbsp;
+      <a href="https://all-in-optics.de/injection-molding-of-plastic-material-selection-for-plastic-optics-pmma-pc-coc-or-cop/" target="_blank">Plastic optics: PMMA/PC/COC/COP</a> &nbsp;|&nbsp;
+      <a href="https://www.astraproducts.com/products/uv-transmission-filters/" target="_blank">UV-transmitting (UVT) acrylic</a>
+    </p>
+  </div>
+</div>
+
+<script>
+// ---- Indicative transmission models: anchor points (nm, %), linear interpolation ----
+const MAT = {
+  pmma:{name:"PMMA (standard optical)", color:"#e0632b",
+    pts:[[300,0],[330,1],[345,3],[355,10],[365,28],[375,55],[385,78],[395,88],[405,91],[420,92],[700,92]]},
+  pmma_uvt:{name:"PMMA UVT (high-heat, UV-transmitting)", color:"#14b8a6",
+    pts:[[300,80],[310,85],[320,88],[330,90],[350,92],[400,92],[600,91],[700,91]]},
+  pc:{name:"Polycarbonate (PC)", color:"#c23b8f",
+    pts:[[300,0],[360,1],[375,3],[385,10],[390,22],[395,45],[400,68],[405,80],[410,86],[420,88],[700,88]]},
+  coc:{name:"COC (e.g. Topas)", color:"#22a35a",
+    pts:[[300,86],[310,89],[320,91],[340,92],[400,92],[600,91],[700,91]]},
+  cop:{name:"COP (e.g. Zeonex/Zeonor)", color:"#3b7de0",
+    pts:[[300,84],[315,89],[325,91],[350,92],[400,92],[700,92]]}
+};
+function interp(pts,x){
+  if(x<=pts[0][0]) return pts[0][1];
+  if(x>=pts[pts.length-1][0]) return pts[pts.length-1][1];
+  for(let i=0;i<pts.length-1;i++){
+    const [x0,y0]=pts[i],[x1,y1]=pts[i+1];
+    if(x>=x0&&x<=x1) return y0+(y1-y0)*(x-x0)/(x1-x0);
+  }
+  return 0;
+}
+function T(k,x){return interp(MAT[k].pts,x);}
+
+// ---- constants ----
+const LMIN=300, LMAX=700;
+const UVA=[315,400], VIS=[400,700];
+const UV_TARGET=80, VIS_TARGET=90;
+
+// wavelength -> approx RGB for the visible gradient bar
+function wl2rgb(wl){
+  let r=0,g=0,b=0;
+  if(wl<380){ // UV: dim violet
+    const t=Math.max(0,(wl-300)/80); return `rgb(${Math.round(40+t*50)},${Math.round(20+t*10)},${Math.round(60+t*40)})`;
+  }
+  else if(wl<440){r=-(wl-440)/60;b=1;}
+  else if(wl<490){g=(wl-440)/50;b=1;}
+  else if(wl<510){g=1;b=-(wl-510)/20;}
+  else if(wl<580){r=(wl-510)/70;g=1;}
+  else if(wl<645){r=1;g=-(wl-645)/65;}
+  else {r=1;}
+  let f=1;
+  if(wl>700)f=Math.max(.3,1-(wl-700)/50);
+  return `rgb(${Math.round(r*255*f)},${Math.round(g*255*f)},${Math.round(b*255*f)})`;
+}
+
+const canvas=document.getElementById('chart');
+const ctx=canvas.getContext('2d');
+let W=0,H=0,L=58,R=18,Tm=22,B=64,pW=0,pH=0;
+const state={pmma:true,pmma_uvt:true,pc:true,coc:true,cop:true,led:365,fwhm:12};
+
+function resize(){
+  const cssW=canvas.parentElement.clientWidth;
+  const cssH=Math.max(340,Math.round(cssW*0.52));
+  const dpr=window.devicePixelRatio||1;
+  canvas.width=cssW*dpr; canvas.height=cssH*dpr;
+  canvas.style.height=cssH+'px';
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  W=cssW;H=cssH;pW=W-L-R;pH=H-Tm-B;
+  draw();
+}
+const X=wl=>L+(wl-LMIN)/(LMAX-LMIN)*pW;
+const Y=t=>Tm+(100-t)/100*pH;
+
+function draw(){
+  ctx.clearRect(0,0,W,H);
+
+  // UVA band shading
+  ctx.fillStyle="rgba(120,90,200,0.13)";
+  ctx.fillRect(X(UVA[0]),Tm,X(UVA[1])-X(UVA[0]),pH);
+  ctx.fillStyle="rgba(120,90,200,0.85)";
+  ctx.font="11px sans-serif";
+  ctx.fillText("Sensor UVA 315–400 nm",X(UVA[0])+6,Tm+14);
+
+  // gridlines + y labels
+  ctx.strokeStyle="#26314c";ctx.lineWidth=1;ctx.fillStyle="#9aa6bf";ctx.font="11px sans-serif";
+  for(let t=0;t<=100;t+=20){
+    ctx.beginPath();ctx.moveTo(L,Y(t));ctx.lineTo(L+pW,Y(t));ctx.stroke();
+    ctx.textAlign="right";ctx.fillText(t+"%",L-8,Y(t)+3);
+  }
+  ctx.textAlign="left";
+
+  // target threshold segments
+  ctx.setLineDash([6,4]);ctx.lineWidth=1.6;
+  ctx.strokeStyle="rgba(224,72,58,.85)";
+  ctx.beginPath();ctx.moveTo(X(UVA[0]),Y(UV_TARGET));ctx.lineTo(X(UVA[1]),Y(UV_TARGET));ctx.stroke();
+  ctx.beginPath();ctx.moveTo(X(VIS[0]),Y(VIS_TARGET));ctx.lineTo(X(VIS[1]),Y(VIS_TARGET));ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle="rgba(224,72,58,.9)";ctx.font="10px sans-serif";
+  ctx.fillText("UV target 80%",X(UVA[0])+6,Y(UV_TARGET)-5);
+  ctx.fillText("Visible target 90%",X(500),Y(VIS_TARGET)-5);
+
+  // x axis ticks
+  ctx.fillStyle="#9aa6bf";ctx.font="11px sans-serif";ctx.textAlign="center";
+  for(let wl=300;wl<=700;wl+=50){
+    ctx.fillText(wl,X(wl),H-B+26);
+  }
+  ctx.fillText("Wavelength (nm)",L+pW/2,H-6);
+  ctx.textAlign="left";
+
+  // visible spectrum bar
+  const barY=H-B+32,barH=10;
+  for(let px=0;px<=pW;px+=2){
+    const wl=LMIN+(px/pW)*(LMAX-LMIN);
+    ctx.fillStyle=wl2rgb(wl);
+    ctx.fillRect(L+px,barY,2.5,barH);
+  }
+
+  // LED emission (gaussian)
+  const mu=state.led, sig=state.fwhm/2.3548;
+  ctx.beginPath();
+  for(let px=0;px<=pW;px++){
+    const wl=LMIN+(px/pW)*(LMAX-LMIN);
+    const g=Math.exp(-0.5*Math.pow((wl-mu)/sig,2));
+    const y=Tm+pH-g*pH*0.9;
+    if(px===0)ctx.moveTo(L+px,y);else ctx.lineTo(L+px,y);
+  }
+  ctx.lineTo(L+pW,Tm+pH);ctx.lineTo(L,Tm+pH);ctx.closePath();
+  ctx.fillStyle="rgba(245,197,24,0.16)";ctx.fill();
+  // LED peak line
+  ctx.strokeStyle="rgba(245,197,24,.95)";ctx.lineWidth=1.6;ctx.setLineDash([4,3]);
+  ctx.beginPath();ctx.moveTo(X(mu),Tm);ctx.lineTo(X(mu),Tm+pH);ctx.stroke();ctx.setLineDash([]);
+  ctx.fillStyle="rgba(245,197,24,1)";ctx.font="11px sans-serif";ctx.textAlign="center";
+  ctx.fillText("LED "+mu+" nm [TBC]",X(mu),Tm-6<10?12:Tm+10);
+  ctx.textAlign="left";
+
+  // polymer curves
+  ctx.lineWidth=2.4;
+  for(const k of ["pmma","pmma_uvt","pc","coc","cop"]){
+    if(!state[k])continue;
+    ctx.strokeStyle=MAT[k].color;ctx.beginPath();
+    let first=true;
+    for(let wl=LMIN;wl<=LMAX;wl+=1){
+      const y=Y(T(k,wl));
+      if(first){ctx.moveTo(X(wl),y);first=false;}else ctx.lineTo(X(wl),y);
+    }
+    ctx.stroke();
+    // marker at LED peak
+    const ty=Y(T(k,mu));
+    ctx.fillStyle=MAT[k].color;
+    ctx.beginPath();ctx.arc(X(mu),ty,3.4,0,Math.PI*2);ctx.fill();
+  }
+
+  // plot border
+  ctx.strokeStyle="#3a466a";ctx.lineWidth=1;ctx.strokeRect(L,Tm,pW,pH);
+}
+
+function targetFor(wl){
+  if(wl>=UVA[0]&&wl<=UVA[1]) return {t:UV_TARGET,label:"UV >80% (315–400 nm)"};
+  if(wl>VIS[0]&&wl<=VIS[1]) return {t:VIS_TARGET,label:"Visible >90% (400–700 nm)"};
+  return {t:null,label:"Outside sensor bands"};
+}
+
+function updateReadout(){
+  const wl=state.led;
+  document.getElementById('atLambda').textContent=wl;
+  const tg=targetFor(wl);
+  const tb=document.getElementById('readout');tb.innerHTML="";
+  const order=["coc","cop","pmma_uvt","pmma","pc"];
+  const rows=[];
+  for(const k of order){
+    const v=T(k,wl);
+    let res;
+    if(tg.t===null) res='<span class="tag na">n/a</span>';
+    else res = v>=tg.t ? '<span class="tag pass">PASS</span>' : '<span class="tag fail">FAIL</span>';
+    rows.push({k,v,res});
+  }
+  for(const r of rows){
+    tb.insertAdjacentHTML('beforeend',
+      `<tr><td><span class="chip" style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${MAT[r.k].color};margin-right:8px"></span>${MAT[r.k].name}</td>`+
+      `<td class="num">${r.v.toFixed(0)}%</td><td>${tg.label}</td><td>${r.res}</td></tr>`);
+  }
+  const vEl=document.getElementById('verdict');
+  if(tg.t===null){
+    vEl.innerHTML=`LED peak at <b>${wl} nm</b> sits outside the sensor's active bands. Move it into 315–400 nm (UVA) or 400–700 nm (visible) to test against a target.`;
+  } else {
+    const passers=rows.filter(r=>r.v>=tg.t).map(r=>r.k.toUpperCase());
+    vEl.innerHTML=`At <b>${wl} nm</b>, target is <b>${tg.t}%</b>. Meeting it: <b>${passers.join(", ")||"none"}</b>. COC and COP hold flat with no absorption edge across the UVA band; PMMA and PC carry an edge inside it.`;
+  }
+}
+
+function refresh(){draw();updateReadout();}
+
+document.getElementById('led').addEventListener('input',e=>{
+  state.led=+e.target.value;
+  document.getElementById('ledVal').innerHTML=state.led+' nm<span class="tbc">[TBC]</span>';
+  refresh();
+});
+document.getElementById('fwhm').addEventListener('input',e=>{
+  state.fwhm=+e.target.value;
+  document.getElementById('fwhmVal').textContent=state.fwhm+' nm';
+  draw();
+});
+document.querySelectorAll('#toggles input').forEach(cb=>{
+  cb.addEventListener('change',e=>{state[e.target.dataset.k]=e.target.checked;draw();});
+});
+window.addEventListener('resize',resize);
+resize();updateReadout();
+</script>
+</body>
+</html>
